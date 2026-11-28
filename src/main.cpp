@@ -8,39 +8,43 @@
 
 Adafruit_BMP280 bmp; // creating an object called bmp
 float setPoint; // creating a variable called "setPoint"
+float lastValidTemp = 25.0; // stores the last valid temperature outside the loop
 
 const int PWM_FREQ = 5000; // PWM frequency (Hz)
 const int PWM_RES = 12; // 12 bits: duty 0 – 4095
 const int PWM_CH = 0; // Channel set to 0
 
-void fanPWM() // fan control function
+void fanPWM(float tempValue) // fan control function using the validated temperature
 {
     int potValue = analogRead(POT_PIN); // reading the potentiometer value
-    setPoint = potValue / 4095.0 * 10 + 20; // defining the setPoint variable (converting binary to temperature between 20 degrees and 30 degrees)
-    float difference = bmp.readTemperature() - setPoint; // defining the difference between the temperature and setPoint variable
+    setPoint = potValue / 4095.0 * 5 + 20; // converting binary to temperature between 20 and 30 degrees
 
-    // if the difference is negative, the LED is OFF
-        if (difference <= 0)
-        {
-            potValue = 0;
-        }
-    // if the difference is above 5 degrees, the LED is completely ON
-        else if (difference >= 5)
-        {
-            potValue = 4095;
-        }
+    // if the difference is negative, the fan is OFF
+    if (tempValue - setPoint <= 0)
+    {
+        potValue = 0;
+    }
+    // if the difference is above 5 degrees, the fan is completely ON
+    else if (tempValue - setPoint >= 5)
+    {
+        potValue = 4095;
+    }
     // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a binary value
-        else
-        {
-            potValue = difference / 5 * 4095;
-        }
+    else
+    {
+        potValue = (tempValue - setPoint) / 5.0 * 4095;
+    }
 
     ledcWrite(PWM_CH, potValue); // writing the PWM
 
-    // printing the duty cycle on the serial monitor
-        Serial.print("Duty cycle = ");
-        Serial.print(potValue * 100.0 / 4095);
-        Serial.println(" %");
+    // printing the set point and duty cycle on the serial monitor
+    Serial.print("Set Point = ");
+    Serial.print(setPoint);
+    Serial.println(" C");
+
+    Serial.print("Duty cycle = ");
+    Serial.print(potValue / 4095.0 * 100);
+    Serial.println(" %");
 }
 
 void setup() // runs once
@@ -48,17 +52,12 @@ void setup() // runs once
     Serial.begin(115200); // initializing serial communication
     Wire.begin(); // initializing the wire library for I2C communication
     Serial.println("Program Started"); // defines the start of the program on the serial monitor
-
-    // detecting the I2C address being used and checks if bmp is initialized
-        if (bmp.begin(0x76)){
-        Serial.println("BMP280 Found at 0x76");
-        }
-        else if (bmp.begin(0x77)){
-        Serial.println("BMP280 Found at 0x77");
-        }
-        else{
-        Serial.println("BMP280 Not Found");
-        }
+    
+    // to prevent NaN reading
+    if (!bmp.begin(0x76)) // initializes the BMP280 at 0x76
+    {
+        bmp.begin(0x77); // use 0x77 if 0x76 fails
+    }
 
     pinMode(POT_PIN, INPUT); // defining the potentiometer pin as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
@@ -71,15 +70,28 @@ void setup() // runs once
 
 void loop() // runs continuously
 {
+    float temp = bmp.readTemperature();
+
+    // to prevent NaN reading
+    if (!isnan(temp))
+    {
+        lastValidTemp = temp;
+    }
+    else
+    {
+        Serial.println("Warning: NaN reading, using last valid temperature.");
+    }
+
     int potValue = analogRead(POT_PIN); // reading the potentiometer value
-    Serial.print("pot:"); // printing "pot: " on the serial monitor
+    Serial.print("pot: "); // printing "pot: " on the serial monitor
     Serial.println(potValue); // printing the potentiometer value on the serial monitor
     Serial.print("Temperature: "); // printing "Temperature: " on the serial monitor
-    Serial.print(bmp.readTemperature()); // printing the temperature value on the serial monitor
+    Serial.print(lastValidTemp); // printing the temperature value on the serial monitor
     Serial.println(" C"); // printing the temperature unit on the serial monitor
 
-    fanPWM(); // calling the fanPWM function
+    fanPWM(lastValidTemp); // calling the fanPWM function with the valid temperature
 
-    delay(1000); // wait 1 second before repeating loop
+    delay(100); // wait 0.1 seconds before repeating loop
 }
 // end code
+
