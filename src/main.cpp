@@ -52,10 +52,13 @@ void setup() // runs once
     Wire.begin(); // initializing the wire library for I2C communication
     Serial.println("Program Started"); // defines the start of the program on the serial monitor
 
-    // to prevent NaN reading
-    if (!bmp.begin(0x76)) // initializes the BMP280 at 0x76
+    // checking if the temperature sensor I2C communication works
+    if(bmp.begin(0x76))
     {
-        bmp.begin(0x77); // use 0x77 if 0x76 fails
+        Serial.println("BMP280 Found");
+    }
+    else{
+        Serial.println("BMP280 Not Found");
     }
 
     pinMode(POT_PIN, INPUT); // defining the potentiometer pin as an input
