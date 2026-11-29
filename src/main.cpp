@@ -22,17 +22,17 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET,
 // Global variables
 
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 11, 26, 39-40, 44-45, 47-52, 128, 131, 151-154
-const int TOUCH_THRESHOLD = 465;
+// Lines 11, 26, 39-40, 44-45, 47-52, 128, 131, 151-157
+const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
 float temp_readings[num_readings];
 int temp_count = 0;     // Used to cycle through array positions
 float average_temp = 0;
 
-// Periodic temperature reading concept taken from Lab 9 [#]
+// Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
-// Lines 36-37, 41, 48, 61, 138, 143 and 156
+// Lines 36-37, 41, 48, 61, 138, 143 and 159
 unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
@@ -147,6 +147,9 @@ void loop() {
           tempToOLED();  
         }
     }
+ 
+    /*Serial.println(touchRead(TOUCH_PIN));
+    delay(500);     Threshold testing */
 
     if (touchFlag == true) {
         touchFlag = false;
