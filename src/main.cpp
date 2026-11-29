@@ -68,17 +68,8 @@ void runMeasurement()
 void setup()
 {
     Serial.begin(115200);
-    bmp.begin();
     Wire.begin();
     Serial.println("Program Started");
-    
-    if(bmp.begin(0x76))
-    {
-        Serial.println("BMP280 Found");
-    }
-    else{
-        Serial.println("BMP280 Not Found");
-    }
 
     analogReadResolution(12);
 
