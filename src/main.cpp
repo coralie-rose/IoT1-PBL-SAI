@@ -15,6 +15,7 @@ WebServer server(80);
 float temperature;
 const int NUM_SAMPLES = 10;
 float samples[NUM_SAMPLES];
+int potValue = analogRead(POT_PIN);
 
 void takeSamples()
 {
@@ -48,21 +49,35 @@ float getAverage()
     return (float)sum / NUM_SAMPLES;
 }
 
+void handleRoot()
+{
+    JsonDocument data;
+
+        data["Room Status"] = "TBD";
+        data["Average Temperature"] = getAverage();
+        data["Fan Level"] = potValue / 4095.0 * 100;
+        data["Status Byte"] = "TBD";
+
+    String output;
+    serializeJson(data, output);
+    server.send(200, "application/json", output);
+}
+
 void runMeasurement()
 {
     temperature = bmp.readTemperature();
-    int potValue = analogRead(POT_PIN);
     takeSamples();
     printSamples();
     float average = getAverage();
 
-    Serial.print("Temperature ");
+    Serial.print("Temperature: ");
     Serial.print(temperature);
     Serial.println(" C");
     Serial.print("Average: ");
     Serial.println(average);
     Serial.print("Fan Level: ");
-    Serial.println(potValue / 4095.0 * 100);
+    Serial.print(potValue / 4095.0 * 100);
+    Serial.println(" %");
 }
 
 void setup()
@@ -84,10 +99,12 @@ void setup()
         Serial.println("BMP280 Not Found");
     }
 
+    server.on( "/data", handleRoot );
+
     WiFi.softAP(ssid, password);
     Serial.print("IP Address: ");
     Serial.println(WiFi.softAPIP());
- 
+
     server.begin();
     Serial.println("Web Server Started");
 
@@ -95,6 +112,8 @@ void setup()
 
 void loop()
 {
+    potValue = analogRead(POT_PIN);
     runMeasurement();
+    server.handleClient();
     delay(1000);
 }
