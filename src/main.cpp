@@ -6,64 +6,66 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 
-#define POT_PIN 34
+#define POT_PIN 34 // assigning the potentiometer pin as pin 34
 
-Adafruit_BMP280 bmp;
-const char* ssid = "SAI Connect";
-const char* password = "password123";
-WebServer server(80);
-float temperature;
-const int NUM_SAMPLES = 10;
-float samples[NUM_SAMPLES];
-int potValue = analogRead(POT_PIN);
+Adafruit_BMP280 bmp; // creating an object called "bmp"
+const char* ssid = "SAI Connect"; // creating the SSID for the ESP32 AP
+const char* password = "password123"; // password to connect to the network
+WebServer server(80); // creating an object "server" that receives requests on TCP port 80 (HTTP)
+float temperature; // creating a global variable called "temperature"
+const int NUM_SAMPLES = 10; // creating an integer value that cannot be changed
+float samples[NUM_SAMPLES]; // creating an array that can store 10 temperature readings
+int potValue; // creating a variable called "potValue"
 
 void takeSamples()
 {
-    for (int i = 0; i < NUM_SAMPLES; i++)
-    {
-        temperature = bmp.readTemperature();
-        samples[i] = temperature;
-        delay(50);
-    }
+    // counter "i" is created, loop continues until statement is no longer true, counter is increased by 1 every loop
+        for (int i = 0; i < NUM_SAMPLES; i++)
+        {
+            temperature = bmp.readTemperature(); // assigning the variable "temperature" a reading
+            samples[i] = temperature; // temperature is stored in the array as long as the counter is under 10
+            delay(50); // wait 50 ms before restarting the for loop
+        }
 }
 
 void printSamples()
 {
-    for (int i = 0; i < NUM_SAMPLES; i++)
-    {
-        Serial.print("samples[");
-        Serial.print(i);
-        Serial.print("] = ");
-        Serial.println(samples[i]);
-    }
+    // same condition as takeSamples(), but used for serial monitor output
+        for (int i = 0; i < NUM_SAMPLES; i++)
+        {
+            Serial.print("samples[");
+            Serial.print(i);
+            Serial.print("] = ");
+            Serial.println(samples[i]);
+        }
 }
 
 float getAverage()
 {
-    float sum = 0;
+    float sum = 0; // creating and initializing an accumulator called "sum"
 
     for (int i = 0; i < NUM_SAMPLES; i++)
     {
-        sum = sum + samples[i];
+        sum = sum + samples[i]; // as long as the for loop doesn't break, sum adds up the temperature readings
     }
-    return (float)sum / NUM_SAMPLES;
+    return (float)sum / NUM_SAMPLES; // divide the total sum with the number of samples to get the average
 }
 
 void handleRoot()
 {
-    JsonDocument data;
-
+    JsonDocument data; // creating a JSON document called "data"
+    // JSON "key" followd by "value" stored in the "data" document
         data["Room Status"] = "TBD";
         data["Average Temperature"] = getAverage();
         data["Fan Level"] = potValue / 4095.0 * 100;
         data["Status Byte"] = "TBD";
 
-    String output;
-    serializeJson(data, output);
-    server.send(200, "application/json", output);
+    String output; // creating a string object called "output"
+    serializeJson(data, output); // turns the "data" document to plain text (string = text)
+    server.send(200, "application/json", output); // server sends back the HTTP status (200 = OK), the data type (JSON in this case), and the serialized string
 }
 
-void runMeasurement()
+void runMeasurement() // this function handles running the samples and serial monitor in loop
 {
     temperature = bmp.readTemperature();
     takeSamples();
@@ -82,38 +84,40 @@ void runMeasurement()
 
 void setup()
 {
-    Serial.begin(115200);
-    Wire.begin();
-    Serial.println("Program Started");
+    Serial.begin(115200); // start communication at 115200 baud rate
+    Wire.begin(); // start I2C communication (between the ESP32 and BMP280 in this case)
+    Serial.println("Program Started"); // defines the start of the program
 
-    analogReadResolution(12);
+    analogReadResolution(12); // setting the ADC resolution to 12-bits
 
-    pinMode(POT_PIN, INPUT);
+    pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
 
-    if(bmp.begin(0x76))
-    {
-        Serial.println("BMP280 Found");
-    }
-    else
-    {
-        Serial.println("BMP280 Not Found");
-    }
+    // checking BMP280 I2C status
+        if(bmp.begin(0x76))
+        {
+            Serial.println("BMP280 Found");
+        }
+        else
+        {
+            Serial.println("BMP280 Not Found");
+        }
 
-    server.on( "/data", handleRoot );
+    server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
 
-    WiFi.softAP(ssid, password);
-    Serial.print("IP Address: ");
-    Serial.println(WiFi.softAPIP());
+    WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
+    // printing the IP address of the ESP32 on the serial monitor
+        Serial.print("IP Address: ");
+        Serial.println(WiFi.softAPIP());
 
-    server.begin();
-    Serial.println("Web Server Started");
+    server.begin(); // initializing the web server
+    Serial.println("Web Server Started"); // defining the initialization of the web server
 
 }
 
 void loop()
 {
-    potValue = analogRead(POT_PIN);
-    runMeasurement();
-    server.handleClient();
-    delay(1000);
+    potValue = analogRead(POT_PIN); // assigning a value to potValue
+    runMeasurement(); // calling the runMeasurement() function
+    server.handleClient(); // checks for web requests
+    delay(1000); // wait 1 second
 }
