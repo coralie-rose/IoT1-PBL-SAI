@@ -6,7 +6,7 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 
-#define TEMP_PIN 34
+#define POT_PIN 34
 
 Adafruit_BMP280 bmp;
 const char* ssid = "SAI Connect";
@@ -51,7 +51,7 @@ float getAverage()
 void runMeasurement()
 {
     temperature = bmp.readTemperature();
-
+    int potValue = analogRead(POT_PIN);
     takeSamples();
     printSamples();
     float average = getAverage();
@@ -61,6 +61,8 @@ void runMeasurement()
     Serial.println(" C");
     Serial.print("Average: ");
     Serial.println(average);
+    Serial.print("Fan Level: ");
+    Serial.println(potValue / 4095.0 * 100);
 }
 
 void setup()
@@ -69,8 +71,18 @@ void setup()
     bmp.begin();
     Wire.begin();
     Serial.println("Program Started");
+    
+    if(bmp.begin(0x76))
+    {
+        Serial.println("BMP280 Found");
+    }
+    else{
+        Serial.println("BMP280 Not Found");
+    }
 
-    pinMode(TEMP_PIN, INPUT);
+    analogReadResolution(12);
+
+    pinMode(POT_PIN, INPUT);
 
     if(bmp.begin(0x76))
     {
