@@ -1,10 +1,97 @@
 #include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_Sensor.h>
+#include <Adafruit_BMP280.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoJson.h>
 
+#define TEMP_PIN 34
 
-void setup() {
-  
+Adafruit_BMP280 bmp;
+const char* ssid = "SAI Connect";
+const char* password = "password123";
+WebServer server(80);
+float temperature;
+const int NUM_SAMPLES = 10;
+float samples[NUM_SAMPLES];
+
+void takeSamples()
+{
+    for (int i = 0; i < NUM_SAMPLES; i++)
+    {
+        temperature = bmp.readTemperature();
+        samples[i] = temperature;
+        delay(50);
+    }
 }
 
-void loop() {
-  
+void printSamples()
+{
+    for (int i = 0; i < NUM_SAMPLES; i++)
+    {
+        Serial.print("samples[");
+        Serial.print(i);
+        Serial.print("] = ");
+        Serial.println(samples[i]);
+    }
+}
+
+float getAverage()
+{
+    float sum = 0;
+
+    for (int i = 0; i < NUM_SAMPLES; i++)
+    {
+        sum = sum + samples[i];
+    }
+    return (float)sum / NUM_SAMPLES;
+}
+
+void runMeasurement()
+{
+    temperature = bmp.readTemperature();
+
+    takeSamples();
+    printSamples();
+    float average = getAverage();
+
+    Serial.print("Temperature ");
+    Serial.print(temperature);
+    Serial.println(" C");
+    Serial.print("Average: ");
+    Serial.println(average);
+}
+
+void setup()
+{
+    Serial.begin(115200);
+    bmp.begin();
+    Wire.begin();
+    Serial.println("Program Started");
+
+    pinMode(TEMP_PIN, INPUT);
+
+    if(bmp.begin(0x76))
+    {
+        Serial.println("BMP280 Found");
+    }
+    else
+    {
+        Serial.println("BMP280 Not Found");
+    }
+
+    WiFi.softAP(ssid, password);
+    Serial.print("IP Address: ");
+    Serial.println(WiFi.softAPIP());
+ 
+    server.begin();
+    Serial.println("Web Server Started");
+
+}
+
+void loop()
+{
+    runMeasurement();
+    delay(1000);
 }
