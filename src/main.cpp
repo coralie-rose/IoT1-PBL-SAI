@@ -5,6 +5,7 @@
 #include <Adafruit_SSD1306.h>
 #include <SPI.h>
 #include <Wire.h>
+#include <SD.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
@@ -33,12 +34,19 @@ Adafruit_BMP280 bmp;
 #define SCREEN_HEIGHT 64
 
 #define OLED_DC 19
-#define OLED_RESET 17
+#define OLED_RESET 14
 #define OLED_CS 5
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
+// SD Card logging taken from Lab 5 [#]
+// Lines 43-44, 204-213
+#define SD_CS 17
+File dataFile;
+
+unsigned long programStart;
+
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 29, 42, 55-56, 60-68, 220, 223, 244-247
+// Lines 30, 50, 63-64, 68-76, 240, 243, 265-268
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -48,7 +56,7 @@ float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
-// Lines 52-53, 57, 91, 218, 232, 251
+// Lines 60-61, 65, 99, 238, 252, 272
 unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
@@ -174,6 +182,8 @@ void setup() {
     Serial.begin(115200);
     Wire.begin();
     Serial.println("Program Started"); // defines the start of the program
+    
+    programStart = millis();
 
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
@@ -191,6 +201,17 @@ void setup() {
         Serial.println("BMP280 Not Found");
     }
 
+    if (SD.begin(SD_CS)) {
+        Serial.println("SD Card Found");
+    }
+    else {
+        Serial.println("SD Card Not Found");
+    }
+
+    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
+    dataFile.println("Time,Event,UID");
+    dataFile.close();
+
     server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
 
     WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
@@ -200,7 +221,6 @@ void setup() {
 
     server.begin(); // initializing the web server
     Serial.println("Web Server Started"); // defining the initialization of the web server
-
     
     // Display Intialization
     display.begin(SSD1306_SWITCHCAPVCC);
