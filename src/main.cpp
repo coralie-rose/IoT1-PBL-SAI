@@ -6,7 +6,13 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 
-#define POT_PIN 34 // assigning the potentiometer pin as pin 34
+#define POT_PIN 34 // potentiometer wiper input
+#define FAN_PIN 16 // fan output
+
+float setPoint; // creating a variable called "setPoint"
+const int PWM_FREQ = 5000; // PWM frequency (Hz)
+const int PWM_RES = 12; // 12 bits: duty 0 – 4095
+const int PWM_CH = 0; // Channel set to 0
 
 Adafruit_BMP280 bmp; // creating an object called "bmp"
 const char* ssid = "SAI Connect"; // creating the SSID for the ESP32 AP
@@ -16,6 +22,8 @@ float temperature; // creating a global variable called "temperature"
 const int NUM_SAMPLES = 10; // creating an integer value that cannot be changed
 float samples[NUM_SAMPLES]; // creating an array that can store 10 temperature readings
 int potValue; // creating a variable called "potValue"
+int fanDuty; // creating a variable called "fanDuty"
+float average;
 
 void takeSamples()
 {
@@ -56,8 +64,8 @@ void handleRoot()
     JsonDocument data; // creating a JSON document called "data"
     // JSON "key" followd by "value" stored in the "data" document
         data["Room Status"] = "TBD";
-        data["Average Temperature"] = getAverage();
-        data["Fan Level"] = potValue / 4095.0 * 100;
+        data["Average Temperature"] = average;
+        data["Fan Level"] = fanDuty / 4095.0 * 100;
         data["Status Byte"] = "TBD";
 
     String output; // creating a string object called "output"
@@ -70,7 +78,7 @@ void runMeasurement() // this function handles running the samples and serial mo
     temperature = bmp.readTemperature();
     takeSamples();
     printSamples();
-    float average = getAverage();
+    average = getAverage();
 
     Serial.print("Temperature: ");
     Serial.print(temperature);
@@ -78,8 +86,39 @@ void runMeasurement() // this function handles running the samples and serial mo
     Serial.print("Average: ");
     Serial.println(average);
     Serial.print("Fan Level: ");
-    Serial.print(potValue / 4095.0 * 100);
+    Serial.print(fanDuty / 4095.0 * 100);
     Serial.println(" %");
+}
+
+void fanPWM(float tempValue) // fan control function and storing a parameter called "tempValue"
+{
+    setPoint = potValue / 4095.0 * 5 + 20; // converting binary to temperature between 20 and 25 degrees
+
+    // if the difference is negative, the fan is OFF
+        if (tempValue - setPoint <= 0)
+        {
+            fanDuty = 0;
+        }
+    // if the difference is above 5 degrees, the fan is completely ON
+        else if (tempValue - setPoint >= 5)
+        {
+            fanDuty = 4095;
+        }
+    // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a 12-bit value
+        else
+        {
+            fanDuty = (tempValue - setPoint) / 5.0 * 4095;
+        }
+
+     ledcWrite(PWM_CH, fanDuty); // writing the PWM
+
+    // printing the set point and duty cycle on the serial monitor
+        Serial.print("Set Point = ");
+        Serial.print(setPoint);
+        Serial.println(" C");
+        Serial.print("Duty cycle = ");
+        Serial.print(fanDuty / 4095.0 * 100);
+        Serial.println(" %");
 }
 
 void setup()
@@ -90,9 +129,13 @@ void setup()
 
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
-    pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
+    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
 
-    // checking BMP280 I2C status
+    pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
+    pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
+
+    // checking if the temperature sensor I2C communication works
         if(bmp.begin(0x76))
         {
             Serial.println("BMP280 Found");
@@ -114,10 +157,22 @@ void setup()
 
 }
 
-void loop()
+void loop() // runs continuously
 {
-    potValue = analogRead(POT_PIN); // assigning a value to potValue
+    float temp = bmp.readTemperature();
+
+    potValue = analogRead(POT_PIN); // reading the potentiometer value
+    Serial.print("pot: "); // printing "pot: " on the serial monitor
+    Serial.println(potValue); // printing the potentiometer value on the serial monitor
+    Serial.print("Temperature: "); // printing "Temperature: " on the serial monitor
+    Serial.print(temp); // printing the temperature value on the serial monitor
+    Serial.println(" C"); // printing the temperature unit on the serial monitor
+
+    fanPWM(temp); // calling the fanPWM function with "temp" as the argument, turning "tempValue" to "temp"
     runMeasurement(); // calling the runMeasurement() function
     server.handleClient(); // checks for web requests
-    delay(1000); // wait 1 second
+
+    delay(100); // wait 0.1 seconds before repeating loop
 }
+// end code
+
