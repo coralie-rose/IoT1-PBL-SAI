@@ -129,11 +129,11 @@ void setup()
 
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
-    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
-    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
-
     pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
+    
+    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
 
     // checking if the temperature sensor I2C communication works
         if(bmp.begin(0x76))
