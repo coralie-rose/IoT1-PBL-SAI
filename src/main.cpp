@@ -13,6 +13,9 @@
 #define POT_PIN 34 // potentiometer wiper input
 #define FAN_PIN 33 // fan output
 
+bool roomStatus = false; // Variable from RFID
+String lastUID = ""; // Variable from RFID
+
 float setPoint; // creating a variable called "setPoint"
 const int PWM_FREQ = 5000; // PWM frequency (Hz)
 const int PWM_RES = 12; // 12 bits: duty 0 – 4095
@@ -39,14 +42,14 @@ Adafruit_BMP280 bmp;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
 // SD Card logging taken from Lab 5 [#]
-// Lines 43-44, 204-213
+// Lines 46-47, 243-245 and all DataFile functions
 #define SD_CS 17
 File dataFile;
 
 unsigned long programStart;
 
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 30, 50, 63-64, 68-76, 240, 243, 265-268
+// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -56,7 +59,7 @@ float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
-// Lines 60-61, 65, 99, 238, 252, 272
+// Lines 63-64, 68, 102, 270, 284, 304
 unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
@@ -159,7 +162,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
 }
 
 void statusToOLED() {
-    // Display cmds from Lab 8 [#] (here and anywhere else)
+    // Display functions from Lab 8 [#] (here and anywhere else)
     display.clearDisplay();
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
@@ -176,6 +179,37 @@ void statusToOLED() {
     display.print(fanDuty / 4095.0 * 100);
     display.println(" %");
     display.display();
+}
+
+void UIDLog() {
+    unsigned long int time = millis() - programStart;
+
+    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
+    dataFile.print(time);
+    dataFile.print(",");
+    if (roomStatus) {
+        dataFile.print("Check-in");
+    }
+    else {
+        dataFile.print("Check-out");
+    }
+    dataFile.print(",");
+    dataFile.println(lastUID);
+
+    dataFile.close();
+}
+
+void helpLog() {
+    unsigned long int time = millis() - programStart;
+
+    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
+    dataFile.print(time);
+    dataFile.print(",");
+    dataFile.print("Help request");
+    dataFile.print(",");
+    dataFile.println(lastUID);
+
+    dataFile.close();
 }
 
 void setup() {
