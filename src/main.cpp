@@ -19,7 +19,7 @@ int numAuthorized =3; //number of authorized UIDs
 #define BUZZER    27
 
 
-String lastUID = "";
+String theUID = "";
 
 bool roomStatus = false;//creating a flag to determine the status of the room
 
@@ -140,6 +140,7 @@ void loop()
     if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
     {
     String uid = getUID();
+    theUID = getUID();
     onCardScanned(uid);
     rfid.PICC_HaltA();
     rfid.PCD_StopCrypto1();
