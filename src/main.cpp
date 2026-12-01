@@ -10,7 +10,7 @@
 
 MFRC522 rfid(RFID_SS, RFID_RST);
 
-String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "00 00 00 00"}; //authorized UIDs
+String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "53 0C 98 56"}; //authorized UIDs
 int numAuthorized = 3; //number of authorized UIDs
 
 //dedining LEDs
@@ -158,13 +158,14 @@ void loop()
   }
 
   // if/else if chain for double blink
-  if (millis() - ledStartTime >= (ledDuration / 3)) {
+  if (millis() - ledStartTime >= ledDuration) {
     digitalWrite(RED_LED, LOW);
   }
-  else if (millis() - ledStartTime >= (2 * ledDuration / 3)) {
+  else if (millis() - ledStartTime >= (2 * ledDuration / 3) && ledStartTime != 0)
+  {
     digitalWrite(RED_LED, HIGH);
   }
-  else if (millis() - ledStartTime >= ledDuration) {
+  else if (millis() - ledStartTime >= (ledDuration / 3)) {
     digitalWrite(RED_LED, LOW);
   }
 
