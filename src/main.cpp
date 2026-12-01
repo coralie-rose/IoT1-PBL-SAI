@@ -405,6 +405,15 @@ void loop() {
     //Serial.print("pot: "); // printing "pot: " on the serial monitor
     //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
+    // Card detection
+    if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
+    {
+      String uid = getUID();
+        onCardScanned(uid);
+        rfid.PICC_HaltA();
+        rfid.PCD_StopCrypto1();
+    }
+
     if (millis() - lastTempReadTime >= tempReadInterval) {
         readTemp();
         calAvgTemp();
