@@ -182,7 +182,7 @@ void handleRoot()
 {
     JsonDocument data; // creating a JSON document called "data"
     // JSON "key" followd by "value" stored in the "data" document
-    data["Room Status"] = "TBD";
+    data["Room Status"] = roomStatus;
     data["Average Temperature"] = average_temp;
     data["Fan Level"] = fanDuty / 4095.0 * 100;
     data["Status Byte"] = "TBD";
