@@ -57,7 +57,6 @@ Adafruit_BMP280 bmp;
 #define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
-
 unsigned long programStart;
 
 // Touch interrupt code taken from Lab 10 [#]
@@ -116,6 +115,29 @@ String getUID()
   return uid;
 }
 
+void UIDLog() {
+    unsigned long time = millis() - programStart;
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+
+        if (roomStatus) {
+          logFile.print("Check-in");
+        }
+        else {
+         logFile.print("Check-out");
+        }
+
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
+}
+
 //if card is authorized toggle the rooms status between in use or empty
 void toggleRoomStatus(){
   roomStatus = !roomStatus;
@@ -171,6 +193,7 @@ void onCardScanned(String uid)
   if (isAuthorized(uid))
   {
     toggleRoomStatus();
+    UIDLog();
   }
   else
   {
@@ -275,29 +298,6 @@ void statusToOLED() {
     display.display();
 }
 
-void UIDLog() {
-    unsigned long time = millis() - programStart;
-
-    File logFile = SD.open("/library_log.csv", FILE_WRITE);
-    if (logFile) {
-        logFile.print(time);
-        logFile.print(",");
-
-        if (roomStatus) {
-          logFile.print("Check-in");
-        }
-        else {
-         logFile.print("Check-out");
-        }
-
-        logFile.print(",");
-        logFile.println(lastUID);
-
-        logFile.close();
-    }
-    
-}
-
 void helpLog() {
     unsigned long time = millis() - programStart;
 
@@ -311,7 +311,6 @@ void helpLog() {
 
         logFile.close();
     }
-    
 }
 
 void setup() {
@@ -335,8 +334,8 @@ void setup() {
     pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
     
-     // ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
-     // ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
+    // ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+    // ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
     ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES);
 
     // BMP Initialization taken from Lab 7 [#]
