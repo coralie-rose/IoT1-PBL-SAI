@@ -30,12 +30,12 @@ String getUID()
   String uid = "";
   for (byte i = 0; i < rfid.uid.size; i++)
   {
-    if (rfid.uid.uidByte[i] < 0x10)
-    {
-      uid = uid + "0";
-    }
+  if (rfid.uid.uidByte[i] < 0x10)
+  {
+     uid = uid + "0";
+  }
     uid = uid + String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1)
+  if (i < rfid.uid.size - 1)
     {
       uid = uid + " ";
     }
@@ -49,9 +49,9 @@ bool isAuthorized(String uid)
 {
   for (int i = 0; i < numAuthorized; i++)
   {
-    if (uid == authorizedUIDs[i])
+  if (uid == authorizedUIDs[i])
     {
-      return true;
+    return true;
     }
   }
   return false;
@@ -69,7 +69,7 @@ void toggleRoomStatus(){
   else
   {
     Serial.println("Room entered");
-      digitalWrite(GREEN_LED, LOW);
+    digitalWrite(GREEN_LED, LOW);
   }
 delay (1000);
 }
