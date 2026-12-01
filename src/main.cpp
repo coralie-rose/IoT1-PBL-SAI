@@ -4,8 +4,8 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <SPI.h>
+#include "SD.h"
 #include <Wire.h>
-#include <SD.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
@@ -38,13 +38,12 @@ Adafruit_BMP280 bmp;
 
 #define OLED_DC 19
 #define OLED_RESET 14
-#define OLED_CS 5
+#define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
-// SD Card logging taken from Lab 5 [#]
+// SD Card logging taken from Lab 5 [#]     Bad
 // Lines 46-47, 243-245 and all DataFile functions
-#define SD_CS 17
-File dataFile;
+// #define SD_CS 17
 
 unsigned long programStart;
 
@@ -181,35 +180,59 @@ void statusToOLED() {
     display.display();
 }
 
+/* void writeFile(fs::FS &fs, const char *path, const char *message) {
+  Serial.printf("Writing file: %s\n", path);
+
+  File file = fs.open(path, FILE_WRITE);
+  if (!file) {
+    Serial.println("Failed to open file for writing");
+    return;
+  }
+  if (file.print(message)) {
+    Serial.println("File written");
+  } else {
+    Serial.println("Write failed");
+  }
+  file.close();
+} */
+
 void UIDLog() {
-    unsigned long int time = millis() - programStart;
+    unsigned long time = millis() - programStart;
 
-    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
-    dataFile.print(time);
-    dataFile.print(",");
-    if (roomStatus) {
-        dataFile.print("Check-in");
-    }
-    else {
-        dataFile.print("Check-out");
-    }
-    dataFile.print(",");
-    dataFile.println(lastUID);
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
 
-    dataFile.close();
+        if (roomStatus) {
+          logFile.print("Check-in");
+        }
+        else {
+         logFile.print("Check-out");
+        }
+
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
 }
 
 void helpLog() {
-    unsigned long int time = millis() - programStart;
+    unsigned long time = millis() - programStart;
 
-    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
-    dataFile.print(time);
-    dataFile.print(",");
-    dataFile.print("Help request");
-    dataFile.print(",");
-    dataFile.println(lastUID);
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+        logFile.print("Help request");
+        logFile.print(",");
+        logFile.println(lastUID);
 
-    dataFile.close();
+        logFile.close();
+    }
+    
 }
 
 void setup() {
@@ -235,16 +258,24 @@ void setup() {
         Serial.println("BMP280 Not Found");
     }
 
-    if (SD.begin(SD_CS)) {
+    if (SD.begin()) {
         Serial.println("SD Card Found");
     }
     else {
         Serial.println("SD Card Not Found");
     }
+    
 
-    dataFile = SD.open("libraryLog.csv", FILE_WRITE);
-    dataFile.println("Time,Event,UID");
-    dataFile.close();
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.println("SEP=,");
+        logFile.print("Time");
+        logFile.print(",");
+        logFile.print("Event");
+        logFile.print(",");
+        logFile.println("UID");
+        logFile.close();
+    }
 
     server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
 
@@ -278,10 +309,10 @@ void setup() {
 }
 
 void loop() {
-
-    potValue = analogRead(POT_PIN); // reading the potentiometer value
-    Serial.print("pot: "); // printing "pot: " on the serial monitor
-    Serial.println(potValue); // printing the potentiometer value on the serial monitor
+    
+    //potValue = analogRead(POT_PIN); // reading the potentiometer value
+    //Serial.print("pot: "); // printing "pot: " on the serial monitor
+    //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
     if (millis() - lastTempReadTime >= tempReadInterval) {
         readTemp();
