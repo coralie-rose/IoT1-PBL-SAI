@@ -244,7 +244,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
         fanDuty = (tempValue - setPoint) / 5.0 * 4095;
     }
 
-    ledcWrite(PWM_CH, fanDuty); // writing the PWM
+    ledcWrite(FAN_PIN, fanDuty); // writing the PWM
 
     // printing the set point and duty cycle on the serial monitor
     Serial.print("Set Point = ");
@@ -335,8 +335,9 @@ void setup() {
     pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
     
-    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
-    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
+     // ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+     // ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
+    ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES);
 
     // BMP Initialization taken from Lab 7 [#]
     if(bmp.begin(0x76)) {
@@ -401,7 +402,7 @@ void setup() {
 
 void loop() {
     
-    //potValue = analogRead(POT_PIN); // reading the potentiometer value
+    potValue = analogRead(POT_PIN); // reading the potentiometer value
     //Serial.print("pot: "); // printing "pot: " on the serial monitor
     //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
