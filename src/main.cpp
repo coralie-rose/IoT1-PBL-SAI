@@ -173,3 +173,328 @@ void loop()
 
 
 //source to help with the toggleing: https://stackoverflow.com/questions/4916751/how-to-switch-between-2-function-sets-in-c
+#include <Adafruit_Sensor.h>
+#include <Adafruit_BMP280.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <SPI.h>
+#include "SD.h"
+#include <Wire.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoJson.h>
+
+#define POT_PIN 34 // potentiometer wiper input
+#define FAN_PIN 33 // fan output
+
+bool roomStatus = false; // Variable from RFID
+String lastUID = ""; // Variable from RFID
+
+float setPoint; // creating a variable called "setPoint"
+const int PWM_FREQ = 5000; // PWM frequency (Hz)
+const int PWM_RES = 12; // 12 bits: duty 0 – 4095
+const int PWM_CH = 0; // Channel set to 0
+
+const char* ssid = "SAI Connect"; // creating the SSID for the ESP32 AP
+const char* password = "password123"; // password to connect to the network
+WebServer server(80); // creating an object "server" that receives requests on TCP port 80 (HTTP)
+
+int potValue; // creating a variable called "potValue"
+int fanDuty; // creating a variable called "fanDuty"
+
+Adafruit_BMP280 bmp;
+
+#define TOUCH_PIN 32
+
+// OLED values, pins, object (till line 38) - Lab 8 [#]
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+
+#define OLED_DC 19
+#define OLED_RESET 14
+#define OLED_CS 17
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
+
+// SD Card logging taken from Lab 5 [#]     Bad
+// Lines 46-47, 243-245 and all DataFile functions
+// #define SD_CS 17
+
+unsigned long programStart;
+
+// Touch interrupt code taken from Lab 10 [#]
+// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300
+const int TOUCH_THRESHOLD = 31;
+
+const int num_readings = 10;
+float temp_readings[num_readings];
+int temp_count = 0;     // Used to cycle through array positions
+float average_temp = 0;
+
+// Periodic temperature reading concept taken from Lab 9 [1]
+// Reused for OLED idle timer
+// Lines 63-64, 68, 102, 270, 284, 304
+unsigned long tempReadInterval = 2000;  // In ms
+unsigned long lastTempReadTime;     // Will store value from millis()
+
+volatile bool touchFlag = false;        // raised by the ISR on a touch
+volatile unsigned long lastTouchTime = 0;
+unsigned long touchIdleInterval = 30000;
+bool screenOff = false;
+
+typedef void (*Callback)();
+Callback touchCallback;
+
+void IRAM_ATTR touch_ISR() {
+  if (millis() - lastTouchTime > 1000) {
+    lastTouchTime = millis();
+    touchFlag = true;       // raise the flag for loop()
+  }
+}
+
+void touchDetected() {
+    Serial.println("Touch. OLED ON");   // For debugging
+    display.ssd1306_command(SSD1306_DISPLAYON);  // GitHub Issue [#]
+    screenOff = false;
+}
+
+void handleRoot()
+{
+    JsonDocument data; // creating a JSON document called "data"
+    // JSON "key" followd by "value" stored in the "data" document
+    data["Room Status"] = "TBD";
+    data["Average Temperature"] = average_temp;
+    data["Fan Level"] = fanDuty / 4095.0 * 100;
+    data["Status Byte"] = "TBD";
+
+    String output; // creating a string object called "output"
+    serializeJson(data, output); // turns the "data" document to plain text (string = text)
+    server.send(200, "application/json", output); // server sends back the HTTP status (200 = OK), the data type (JSON in this case), and the serialized string
+}
+
+void readTemp() {
+    lastTempReadTime = millis();
+
+    temp_readings[temp_count] = bmp.readTemperature();  // Saves reading to current array position
+
+    
+    if (temp_count == 9)  // Once reaches end of array, starts saving readings from beginning again
+    {
+        temp_count = 0;
+    }
+    else {
+        temp_count ++;
+    }
+}
+
+void calAvgTemp() {
+    float total_temp = 0;
+    
+    for (int i = 0; i < 10; i++) // Add up the values of the array
+    {
+        total_temp += temp_readings[i];
+    }
+
+    if (temp_readings[9] == 0)  // During first array fill
+    {
+        average_temp = total_temp / temp_count; // Uses temp_count for correct # of non-zero values in array/total_temp
+    }
+    else {
+        average_temp = total_temp / num_readings;  // Divides by # of values held by array
+    }
+}
+
+void fanPWM(float tempValue) // fan control function and storing a parameter called "tempValue"
+{
+    setPoint = potValue / 4095.0 * 5 + 20; // converting binary to temperature between 20 and 25 degrees
+
+    // if the difference is negative, the fan is OFF
+    if (tempValue - setPoint <= 0)
+    {
+        fanDuty = 0;
+    }
+    // if the difference is above 5 degrees, the fan is completely ON
+    else if (tempValue - setPoint >= 5)
+    {
+        fanDuty = 4095;
+    }
+    // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a 12-bit value
+    else
+    {
+        fanDuty = (tempValue - setPoint) / 5.0 * 4095;
+    }
+
+    ledcWrite(PWM_CH, fanDuty); // writing the PWM
+
+    // printing the set point and duty cycle on the serial monitor
+    Serial.print("Set Point = ");
+    Serial.print(setPoint);
+    Serial.println(" C");
+    Serial.print("Duty cycle = ");
+    Serial.print(fanDuty / 4095.0 * 100);
+    Serial.println(" %");
+}
+
+void statusToOLED() {
+    // Display functions from Lab 8 [#] (here and anywhere else)
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    display.setCursor(0, 0);
+    display.println("Room status");
+    display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+    
+    display.setCursor(0, 16);
+    display.print("Temp.: ");
+    display.print(average_temp);
+    display.println(" C");
+    display.print("Fan Level: ");
+    display.print(fanDuty / 4095.0 * 100);
+    display.println(" %");
+    display.display();
+}
+
+void UIDLog() {
+    unsigned long time = millis() - programStart;
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+
+        if (roomStatus) {
+          logFile.print("Check-in");
+        }
+        else {
+         logFile.print("Check-out");
+        }
+
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
+}
+
+void helpLog() {
+    unsigned long time = millis() - programStart;
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+        logFile.print("Help request");
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
+}
+
+void setup() {
+    Serial.begin(115200);
+    Wire.begin();
+    Serial.println("Program Started"); // defines the start of the program
+    
+    programStart = millis();
+
+    analogReadResolution(12); // setting the ADC resolution to 12-bits
+
+    pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
+    pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
+    
+    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
+
+    // BMP Initialization taken from Lab 7 [#]
+    if(bmp.begin(0x76)) {
+        Serial.println("BMP280 Found");
+    }
+    else {
+        Serial.println("BMP280 Not Found");
+    }
+
+    if (SD.begin()) {
+        Serial.println("SD Card Found");
+    }
+    else {
+        Serial.println("SD Card Not Found");
+    }
+    
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
+        logFile.print("Time");
+        logFile.print(",");
+        logFile.print("Event");
+        logFile.print(",");
+        logFile.println("UID");
+        logFile.close();
+    }
+
+    server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
+
+    WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
+    // printing the IP address of the ESP32 on the serial monitor
+    Serial.print("IP Address: ");
+    Serial.println(WiFi.softAPIP());
+
+    server.begin(); // initializing the web server
+    Serial.println("Web Server Started"); // defining the initialization of the web server
+    
+    // Display Intialization
+    display.begin(SSD1306_SWITCHCAPVCC);
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    display.setCursor(0, 0);
+    display.println("Room status");
+    display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+    display.setCursor(0, 16);
+    display.println("Initializing...");
+    display.display();
+    lastTouchTime = millis();  // To keep OLED from turning off immediately
+
+    touchAttachInterrupt(TOUCH_PIN, touch_ISR, TOUCH_THRESHOLD);
+
+    // Callbacks
+    touchCallback = touchDetected;
+}
+
+void loop() {
+    
+    //potValue = analogRead(POT_PIN); // reading the potentiometer value
+    //Serial.print("pot: "); // printing "pot: " on the serial monitor
+    //Serial.println(potValue); // printing the potentiometer value on the serial monitor
+
+    if (millis() - lastTempReadTime >= tempReadInterval) {
+        readTemp();
+        calAvgTemp();
+        fanPWM(average_temp); // calling the fanPWM function with "average_temp" as the argument, turning "tempValue" to "average_temp"
+        if (screenOff == false) {
+          statusToOLED();  
+        }
+    }
+ 
+    /* Threshold testing, uncomment when calibration needed
+    Serial.println(touchRead(TOUCH_PIN));
+    delay(500); */
+
+    if (touchFlag == true) {
+        touchFlag = false;
+        touchCallback();
+    }
+
+    server.handleClient(); // checks for web requests
+
+    if (millis() - lastTouchTime >= touchIdleInterval) // Display turned off after idle period (no touch)
+    {
+        display.ssd1306_command(SSD1306_DISPLAYOFF);  // GitHub Issue [#]
+        screenOff = true;
+    }
+}
