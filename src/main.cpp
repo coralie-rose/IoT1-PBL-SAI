@@ -4,6 +4,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <SPI.h>
+#include "SD.h"
 #include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -11,6 +12,9 @@
 
 #define POT_PIN 34 // potentiometer wiper input
 #define FAN_PIN 33 // fan output
+
+bool roomStatus = false; // Variable from RFID
+String lastUID = ""; // Variable from RFID
 
 float setPoint; // creating a variable called "setPoint"
 const int PWM_FREQ = 5000; // PWM frequency (Hz)
@@ -33,12 +37,18 @@ Adafruit_BMP280 bmp;
 #define SCREEN_HEIGHT 64
 
 #define OLED_DC 19
-#define OLED_RESET 17
-#define OLED_CS 5
+#define OLED_RESET 14
+#define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
+// SD Card logging taken from Lab 5 [#]     Bad
+// Lines 46-47, 243-245 and all DataFile functions
+// #define SD_CS 17
+
+unsigned long programStart;
+
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 29, 42, 55-56, 60-68, 220, 223, 244-247
+// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -48,7 +58,7 @@ float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
-// Lines 52-53, 57, 91, 218, 232, 251
+// Lines 63-64, 68, 102, 270, 284, 304
 unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
@@ -151,7 +161,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
 }
 
 void statusToOLED() {
-    // Display cmds from Lab 8 [#] (here and anywhere else)
+    // Display functions from Lab 8 [#] (here and anywhere else)
     display.clearDisplay();
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
@@ -170,10 +180,67 @@ void statusToOLED() {
     display.display();
 }
 
+/* void writeFile(fs::FS &fs, const char *path, const char *message) {
+  Serial.printf("Writing file: %s\n", path);
+
+  File file = fs.open(path, FILE_WRITE);
+  if (!file) {
+    Serial.println("Failed to open file for writing");
+    return;
+  }
+  if (file.print(message)) {
+    Serial.println("File written");
+  } else {
+    Serial.println("Write failed");
+  }
+  file.close();
+} */
+
+void UIDLog() {
+    unsigned long time = millis() - programStart;
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+
+        if (roomStatus) {
+          logFile.print("Check-in");
+        }
+        else {
+         logFile.print("Check-out");
+        }
+
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
+}
+
+void helpLog() {
+    unsigned long time = millis() - programStart;
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.print(time);
+        logFile.print(",");
+        logFile.print("Help request");
+        logFile.print(",");
+        logFile.println(lastUID);
+
+        logFile.close();
+    }
+    
+}
+
 void setup() {
     Serial.begin(115200);
     Wire.begin();
     Serial.println("Program Started"); // defines the start of the program
+    
+    programStart = millis();
 
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
@@ -191,6 +258,25 @@ void setup() {
         Serial.println("BMP280 Not Found");
     }
 
+    if (SD.begin()) {
+        Serial.println("SD Card Found");
+    }
+    else {
+        Serial.println("SD Card Not Found");
+    }
+    
+
+    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    if (logFile) {
+        logFile.println("SEP=,");
+        logFile.print("Time");
+        logFile.print(",");
+        logFile.print("Event");
+        logFile.print(",");
+        logFile.println("UID");
+        logFile.close();
+    }
+
     server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
 
     WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
@@ -200,7 +286,6 @@ void setup() {
 
     server.begin(); // initializing the web server
     Serial.println("Web Server Started"); // defining the initialization of the web server
-
     
     // Display Intialization
     display.begin(SSD1306_SWITCHCAPVCC);
@@ -224,10 +309,10 @@ void setup() {
 }
 
 void loop() {
-
-    potValue = analogRead(POT_PIN); // reading the potentiometer value
-    Serial.print("pot: "); // printing "pot: " on the serial monitor
-    Serial.println(potValue); // printing the potentiometer value on the serial monitor
+    
+    //potValue = analogRead(POT_PIN); // reading the potentiometer value
+    //Serial.print("pot: "); // printing "pot: " on the serial monitor
+    //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
     if (millis() - lastTempReadTime >= tempReadInterval) {
         readTemp();
