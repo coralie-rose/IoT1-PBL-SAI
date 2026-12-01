@@ -87,10 +87,10 @@ void handleRoot()
 {
     JsonDocument data; // creating a JSON document called "data"
     // JSON "key" followd by "value" stored in the "data" document
-        data["Room Status"] = "TBD";
-        data["Average Temperature"] = average_temp;
-        data["Fan Level"] = fanDuty / 4095.0 * 100;
-        data["Status Byte"] = "TBD";
+    data["Room Status"] = "TBD";
+    data["Average Temperature"] = average_temp;
+    data["Fan Level"] = fanDuty / 4095.0 * 100;
+    data["Status Byte"] = "TBD";
 
     String output; // creating a string object called "output"
     serializeJson(data, output); // turns the "data" document to plain text (string = text)
@@ -134,30 +134,30 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
     setPoint = potValue / 4095.0 * 5 + 20; // converting binary to temperature between 20 and 25 degrees
 
     // if the difference is negative, the fan is OFF
-        if (tempValue - setPoint <= 0)
-        {
-            fanDuty = 0;
-        }
+    if (tempValue - setPoint <= 0)
+    {
+        fanDuty = 0;
+    }
     // if the difference is above 5 degrees, the fan is completely ON
-        else if (tempValue - setPoint >= 5)
-        {
-            fanDuty = 4095;
-        }
+    else if (tempValue - setPoint >= 5)
+    {
+        fanDuty = 4095;
+    }
     // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a 12-bit value
-        else
-        {
-            fanDuty = (tempValue - setPoint) / 5.0 * 4095;
-        }
+    else
+    {
+        fanDuty = (tempValue - setPoint) / 5.0 * 4095;
+    }
 
-     ledcWrite(PWM_CH, fanDuty); // writing the PWM
+    ledcWrite(PWM_CH, fanDuty); // writing the PWM
 
     // printing the set point and duty cycle on the serial monitor
-        Serial.print("Set Point = ");
-        Serial.print(setPoint);
-        Serial.println(" C");
-        Serial.print("Duty cycle = ");
-        Serial.print(fanDuty / 4095.0 * 100);
-        Serial.println(" %");
+    Serial.print("Set Point = ");
+    Serial.print(setPoint);
+    Serial.println(" C");
+    Serial.print("Duty cycle = ");
+    Serial.print(fanDuty / 4095.0 * 100);
+    Serial.println(" %");
 }
 
 void statusToOLED() {
@@ -179,22 +179,6 @@ void statusToOLED() {
     display.println(" %");
     display.display();
 }
-
-/* void writeFile(fs::FS &fs, const char *path, const char *message) {
-  Serial.printf("Writing file: %s\n", path);
-
-  File file = fs.open(path, FILE_WRITE);
-  if (!file) {
-    Serial.println("Failed to open file for writing");
-    return;
-  }
-  if (file.print(message)) {
-    Serial.println("File written");
-  } else {
-    Serial.println("Write failed");
-  }
-  file.close();
-} */
 
 void UIDLog() {
     unsigned long time = millis() - programStart;
@@ -268,7 +252,7 @@ void setup() {
 
     File logFile = SD.open("/library_log.csv", FILE_WRITE);
     if (logFile) {
-        logFile.println("SEP=,");
+        logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
         logFile.print("Time");
         logFile.print(",");
         logFile.print("Event");
@@ -281,8 +265,8 @@ void setup() {
 
     WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
     // printing the IP address of the ESP32 on the serial monitor
-        Serial.print("IP Address: ");
-        Serial.println(WiFi.softAPIP());
+    Serial.print("IP Address: ");
+    Serial.println(WiFi.softAPIP());
 
     server.begin(); // initializing the web server
     Serial.println("Web Server Started"); // defining the initialization of the web server
