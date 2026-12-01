@@ -1,178 +1,3 @@
-
-#include <Arduino.h>
-// Libraries
-#include <SPI.h>
-#include <MFRC522.h>
-
-// Global variables
-#define RFID_SS   5
-#define RFID_RST  22
-
-MFRC522 rfid(RFID_SS, RFID_RST);
-
-String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "53 0C 98 56"}; //authorized UIDs
-int numAuthorized = 3; //number of authorized UIDs
-
-//dedining LEDs
-#define GREEN_LED 25
-#define RED_LED   26
-#define BUZZER    27
-
-
-String lastUID = "";
-unsigned long lastScanTime = 0;
-
-bool roomStatus = false; //creating a flag to determine the status of the room
-
-unsigned long ledStartTime = 0;
-unsigned long ledDuration = 750; // Total of two on periods and single off period in between
-
-// getUID() turns the card's UID bytes into text, for example "4A 1F 9C 02"
-String getUID()
-{
-  String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++)
-  {
-    if (rfid.uid.uidByte[i] < 0x10)
-    {
-     uid = uid + "0";
-    }
-    uid = uid + String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1)
-    {
-      uid = uid + " ";
-    }
-  }
-  uid.toUpperCase();
-  return uid;
-}
-
-//determining if a card is authorized or not
-bool isAuthorized(String uid)
-{
-  for (int i = 0; i < numAuthorized; i++)
-  {
-  if (uid == authorizedUIDs[i])
-    {
-      return true;
-    }
-  }
-  return false;
-}
-
-//if card is authorized toggle the rooms status between in use or empty
-void toggleRoomStatus(){
-  roomStatus = !roomStatus;
-
-  if (!roomStatus)
-  {
-    Serial.println("Room empty, waiting for Valid UID...");
-    digitalWrite(GREEN_LED, HIGH);
-  }
-  else
-  {
-    Serial.println("Room entered");
-    digitalWrite(GREEN_LED, LOW);
-  }
-  // delay(1000);
-}
-
-// if the cards UID is not authorized then flash the red LED
-void NotAuthorized(){
-
-  Serial.println("You are not authorized to enter this room!");
-
-  /*
-  digitalWrite(RED_LED, HIGH);
-  delay(250);
-
-  digitalWrite(RED_LED, LOW);
-  delay(250);
-    
-  digitalWrite(RED_LED, HIGH);
-  delay(250);
-
-  digitalWrite(RED_LED, LOW);
-  delay(250); */
-
-  digitalWrite(RED_LED, HIGH);
-  ledStartTime = millis();
-}
-
-//checks to see if the UID of the card is authorized
-void onCardScanned(String uid)
-{
-  // Ignore same card if rescanned within 1.5s since last scan
-  if (uid == lastUID && millis() - lastScanTime < 1500) {
-    Serial.println("Repeat ignored");
-    return;  // Exits onCardScanned early
-  }
-
-  lastUID = uid;
-  lastScanTime = millis();
-  
-  Serial.print("Card UID: ");
-  Serial.println(uid);
-
-  if (isAuthorized(uid))
-  {
-    toggleRoomStatus();
-  }
-  else
-  {
-    NotAuthorized();
-  }
-}
-
-
-void setup()
-{
-  Serial.begin(115200);
-  Serial.println("Program Started");
-
-  // RFID code
-  SPI.begin();
-  rfid.PCD_Init();
-  delay(10);
-  rfid.PCD_DumpVersionToSerial();
-  Serial.println("Tap a card...");
-  // digitalWrite(GREEN_LED, HIGH);
-
-  // LED and buzzer code
-  pinMode(GREEN_LED, OUTPUT);
-  pinMode(RED_LED, OUTPUT);
-
-  digitalWrite(GREEN_LED, HIGH);  
-  digitalWrite(RED_LED, LOW);
-}
-
-void loop()
-{
-  // Card detection
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
-  {
-    String uid = getUID();
-    onCardScanned(uid);
-    rfid.PICC_HaltA();
-    rfid.PCD_StopCrypto1();
-  }
-
-  // if/else if chain for double blink
-  if (millis() - ledStartTime >= ledDuration) {
-    digitalWrite(RED_LED, LOW);
-  }
-  else if (millis() - ledStartTime >= (2 * ledDuration / 3) && ledStartTime != 0)
-  {
-    digitalWrite(RED_LED, HIGH);
-  }
-  else if (millis() - ledStartTime >= (ledDuration / 3)) {
-    digitalWrite(RED_LED, LOW);
-  }
-
-}
-
-
-//source to help with the toggleing: https://stackoverflow.com/questions/4916751/how-to-switch-between-2-function-sets-in-c
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BMP280.h>
 #include <Adafruit_GFX.h>
@@ -183,12 +8,29 @@ void loop()
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
+#include <MFRC522.h>
+
+#define RFID_SS   16
+#define RFID_RST  14
+
+MFRC522 rfid(RFID_SS, RFID_RST);
+
+String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "53 0C 98 56"}; //authorized UIDs
+int numAuthorized = 3; //number of authorized UIDs
+
+bool roomStatus = false; //creating a flag to determine the status of the room
+String lastUID = "";
+unsigned long lastScanTime = 0;
+
+#define GREEN_LED 25
+#define RED_LED   26
+#define BUZZER    27
+
+unsigned long ledStartTime = 0;
+unsigned long ledDuration = 750; // Total of two on periods and single off period in between
 
 #define POT_PIN 34 // potentiometer wiper input
 #define FAN_PIN 33 // fan output
-
-bool roomStatus = false; // Variable from RFID
-String lastUID = ""; // Variable from RFID
 
 float setPoint; // creating a variable called "setPoint"
 const int PWM_FREQ = 5000; // PWM frequency (Hz)
@@ -211,18 +53,15 @@ Adafruit_BMP280 bmp;
 #define SCREEN_HEIGHT 64
 
 #define OLED_DC 19
-#define OLED_RESET 14
+#define OLED_RESET 12
 #define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
-// SD Card logging taken from Lab 5 [#]     Bad
-// Lines 46-47, 243-245 and all DataFile functions
-// #define SD_CS 17
 
 unsigned long programStart;
 
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300
+// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300 (numbers to fix)
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -232,7 +71,7 @@ float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
-// Lines 63-64, 68, 102, 270, 284, 304
+// Lines 63-64, 68, 102, 270, 284, 304 (numbers to fix)
 unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
@@ -255,6 +94,88 @@ void touchDetected() {
     Serial.println("Touch. OLED ON");   // For debugging
     display.ssd1306_command(SSD1306_DISPLAYON);  // GitHub Issue [#]
     screenOff = false;
+}
+
+// getUID() turns the card's UID bytes into text
+String getUID()
+{
+  String uid = "";
+  for (byte i = 0; i < rfid.uid.size; i++)
+  {
+    if (rfid.uid.uidByte[i] < 0x10)
+    {
+     uid = uid + "0";
+    }
+    uid = uid + String(rfid.uid.uidByte[i], HEX);
+    if (i < rfid.uid.size - 1)
+    {
+      uid = uid + " ";
+    }
+  }
+  uid.toUpperCase();
+  return uid;
+}
+
+//if card is authorized toggle the rooms status between in use or empty
+void toggleRoomStatus(){
+  roomStatus = !roomStatus;
+
+  if (!roomStatus)
+  {
+    Serial.println("Room empty, waiting for Valid UID...");
+    digitalWrite(GREEN_LED, HIGH);
+  }
+  else
+  {
+    Serial.println("Room entered");
+    digitalWrite(GREEN_LED, LOW);
+  }
+}
+
+//determining if a card is authorized or not
+bool isAuthorized(String uid)
+{
+  for (int i = 0; i < numAuthorized; i++)
+  {
+  if (uid == authorizedUIDs[i])
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// if the cards UID is not authorized then flash the red LED
+void NotAuthorized(){
+
+  Serial.println("You are not authorized to enter this room!");
+
+  digitalWrite(RED_LED, HIGH);
+  ledStartTime = millis();
+}
+
+void onCardScanned(String uid)
+{
+  // Ignore same card if rescanned within 1.5s since last scan
+  if (uid == lastUID && millis() - lastScanTime < 1500) {
+    Serial.println("Repeat ignored");
+    return;  // Exits onCardScanned early
+  }
+
+  lastUID = uid;
+  lastScanTime = millis();
+
+  Serial.print("Card UID: ");
+  Serial.println(uid);
+
+  if (isAuthorized(uid))
+  {
+    toggleRoomStatus();
+  }
+  else
+  {
+    NotAuthorized();
+  }
 }
 
 void handleRoot()
@@ -396,9 +317,18 @@ void helpLog() {
 void setup() {
     Serial.begin(115200);
     Wire.begin();
+    SPI.begin();
     Serial.println("Program Started"); // defines the start of the program
     
     programStart = millis();
+
+    rfid.PCD_Init();
+    delay(10);
+    rfid.PCD_DumpVersionToSerial();
+    Serial.println("Tap a card...");
+
+    pinMode(GREEN_LED, OUTPUT);
+    pinMode(RED_LED, OUTPUT);
 
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
@@ -460,6 +390,9 @@ void setup() {
     display.display();
     lastTouchTime = millis();  // To keep OLED from turning off immediately
 
+    digitalWrite(GREEN_LED, HIGH);  
+    digitalWrite(RED_LED, LOW);
+
     touchAttachInterrupt(TOUCH_PIN, touch_ISR, TOUCH_THRESHOLD);
 
     // Callbacks
@@ -480,7 +413,19 @@ void loop() {
           statusToOLED();  
         }
     }
- 
+
+    // if/else if chain for double blink
+    if (millis() - ledStartTime >= ledDuration) {
+        digitalWrite(RED_LED, LOW);
+    }
+    else if (millis() - ledStartTime >= (2 * ledDuration / 3) && ledStartTime != 0) // ledStartTime != 0 prevents accidental blink on program boot up
+    {
+        digitalWrite(RED_LED, HIGH);
+    }
+    else if (millis() - ledStartTime >= (ledDuration / 3)) {
+        digitalWrite(RED_LED, LOW);
+    }
+
     /* Threshold testing, uncomment when calibration needed
     Serial.println(touchRead(TOUCH_PIN));
     delay(500); */
@@ -498,3 +443,5 @@ void loop() {
         screenOff = true;
     }
 }
+
+//source to help with the toggleing: https://stackoverflow.com/questions/4916751/how-to-switch-between-2-function-sets-in-c
