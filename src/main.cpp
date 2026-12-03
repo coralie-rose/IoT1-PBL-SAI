@@ -33,10 +33,13 @@ unsigned long ledDuration = 750; // Total of two on periods and single off perio
 #define FAN_PIN 33 // fan output
 
 float setPoint; // creating a variable called "setPoint"
+
+// from lab 12: ADC and DAC
 const int PWM_FREQ = 5000; // PWM frequency (Hz)
 const int PWM_RES = 12; // 12 bits: duty 0 – 4095
 const int PWM_CH = 0; // Channel set to 0
 
+// from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers"
 const char* ssid = "SAI Connect"; // creating the SSID for the ESP32 AP
 const char* password = "password123"; // password to connect to the network
 WebServer server(80); // creating an object "server" that receives requests on TCP port 80 (HTTP)
@@ -44,7 +47,8 @@ WebServer server(80); // creating an object "server" that receives requests on T
 int potValue; // creating a variable called "potValue"
 int fanDuty; // creating a variable called "fanDuty"
 
-Adafruit_BMP280 bmp;
+// from lab 6: Environmental Monitoring Using I2C Sensors and OLED Displays
+Adafruit_BMP280 bmp; // creating an object called "bmp"
 
 #define TOUCH_PIN 32
 
@@ -201,6 +205,7 @@ void onCardScanned(String uid)
   }
 }
 
+// from lab 11: Arrays, Loops, JSON (Although values are changed)
 void handleRoot()
 {
     JsonDocument data; // creating a JSON document called "data"
@@ -210,6 +215,7 @@ void handleRoot()
     data["Fan Level"] = fanDuty / 4095.0 * 100;
     data["Status Byte"] = "TBD";
 
+    // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
     String output; // creating a string object called "output"
     serializeJson(data, output); // turns the "data" document to plain text (string = text)
     server.send(200, "application/json", output); // server sends back the HTTP status (200 = OK), the data type (JSON in this case), and the serialized string
@@ -329,14 +335,15 @@ void setup() {
     pinMode(GREEN_LED, OUTPUT);
     pinMode(RED_LED, OUTPUT);
 
+    // from lab 12: ADC and DAC
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
     pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
-    
+
     // ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
     // ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
-    ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES);
+    ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES); // from lab 12: ADC and DAC
 
     // BMP Initialization taken from Lab 7 [#]
     if(bmp.begin(0x76)) {
@@ -365,8 +372,10 @@ void setup() {
         logFile.close();
     }
 
+    // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
     server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
 
+    // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
     WiFi.softAP(ssid, password); // setting the ESP32 to AP mode
     // printing the IP address of the ESP32 on the serial monitor
     Serial.print("IP Address: ");
@@ -444,6 +453,7 @@ void loop() {
         touchCallback();
     }
 
+    // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
     server.handleClient(); // checks for web requests
 
     if (millis() - lastTouchTime >= touchIdleInterval) // Display turned off after idle period (no touch)
