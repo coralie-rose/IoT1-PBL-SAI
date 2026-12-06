@@ -3,17 +3,20 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <SPI.h>
-#include "SD.h"
+#include <SD.h>
 #include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include <MFRC522.h>
 
-#define RFID_SS   16
+#define RFID_SS  16
 #define RFID_RST  14
 
 MFRC522 rfid(RFID_SS, RFID_RST);
+
+#define SD_CS 5
+File logFile;
 
 String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "53 0C 98 56"}; //authorized UIDs
 int numAuthorized = 3; //number of authorized UIDs
@@ -56,8 +59,8 @@ Adafruit_BMP280 bmp; // creating an object called "bmp"
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
-#define OLED_DC 19
-#define OLED_RESET 12
+#define OLED_DC 12  // OLED needs its own MISO to avoid blocking other devices
+#define OLED_RESET 4
 #define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
@@ -122,24 +125,23 @@ String getUID()
 void UIDLog() {
     unsigned long time = millis() - programStart;
 
-    File logFile = SD.open("/library_log.csv", FILE_WRITE);
-    if (logFile) {
-        logFile.print(time);
-        logFile.print(",");
-
-        if (roomStatus) {
-          logFile.print("Check-in");
-        }
-        else {
-         logFile.print("Check-out");
-        }
-
-        logFile.print(",");
-        logFile.println(lastUID);
-
-        logFile.close();
-    }
+    logFile = SD.open("/library_log.csv", FILE_APPEND);
     
+    logFile.print(time);
+    logFile.print(",");
+
+    if (roomStatus) {
+        logFile.print("Check-in");
+    }
+    else {
+        logFile.print("Check-out");
+    }
+
+    logFile.print(",");
+    logFile.println(lastUID);
+
+    logFile.close();
+
 }
 
 //if card is authorized toggle the rooms status between in use or empty
@@ -307,7 +309,7 @@ void statusToOLED() {
 void helpLog() {
     unsigned long time = millis() - programStart;
 
-    File logFile = SD.open("/library_log.csv", FILE_WRITE);
+    File logFile = SD.open("library_log.csv", FILE_WRITE);
     if (logFile) {
         logFile.print(time);
         logFile.print(",");
@@ -335,15 +337,15 @@ void setup() {
     pinMode(GREEN_LED, OUTPUT);
     pinMode(RED_LED, OUTPUT);
 
-    // from lab 12: ADC and DAC
+    // // from lab 12: ADC and DAC
     analogReadResolution(12); // setting the ADC resolution to 12-bits
 
     pinMode(POT_PIN, INPUT); // defining POT_PIN as an input
     pinMode(FAN_PIN, OUTPUT); // defining the fan pin as an output
 
-    // ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
-    // ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
-    ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES); // from lab 12: ADC and DAC
+    ledcSetup(PWM_CH, PWM_FREQ, PWM_RES); // setting up the PWM channel
+    ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
+    // // ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES); // from lab 12: ADC and DAC
 
     // BMP Initialization taken from Lab 7 [#]
     if(bmp.begin(0x76)) {
@@ -353,24 +355,23 @@ void setup() {
         Serial.println("BMP280 Not Found");
     }
 
-    if (SD.begin()) {
+    if (SD.begin(SD_CS)) {
         Serial.println("SD Card Found");
     }
     else {
         Serial.println("SD Card Not Found");
     }
-    
 
-    File logFile = SD.open("/library_log.csv", FILE_WRITE);
-    if (logFile) {
-        logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
-        logFile.print("Time");
-        logFile.print(",");
-        logFile.print("Event");
-        logFile.print(",");
-        logFile.println("UID");
-        logFile.close();
-    }
+    logFile = SD.open("/library_log.csv", FILE_WRITE);
+
+    logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
+    logFile.print("Time");
+    logFile.print(",");
+    logFile.print("Event");
+    logFile.print(",");
+    logFile.println("UID");
+
+    logFile.close();
 
     // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
     server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
@@ -417,7 +418,7 @@ void loop() {
     // Card detection
     if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
     {
-      String uid = getUID();
+        String uid = getUID();
         onCardScanned(uid);
         rfid.PICC_HaltA();
         rfid.PCD_StopCrypto1();
