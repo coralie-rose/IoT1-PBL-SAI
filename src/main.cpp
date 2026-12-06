@@ -10,12 +10,12 @@
 #include <ArduinoJson.h>
 #include <MFRC522.h>
 
-#define RFID_SS   5
+#define RFID_SS  16
 #define RFID_RST  14
 
 MFRC522 rfid(RFID_SS, RFID_RST);
 
-#define SD_CS 16
+#define SD_CS 5
 File logFile;
 
 String authorizedUIDs[] = {"D0 84 39 5F" , "4E 21 2F 06" , "53 0C 98 56"}; //authorized UIDs
@@ -59,8 +59,8 @@ Adafruit_BMP280 bmp; // creating an object called "bmp"
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
-#define OLED_DC 19
-#define OLED_RESET 12
+#define OLED_DC 12  // OLED needs its own MISO to avoid blocking other devices
+#define OLED_RESET 4
 #define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
@@ -286,25 +286,25 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
     Serial.println(" %");
 }
 
-// void statusToOLED() {
-//     // Display functions from Lab 8 [#] (here and anywhere else)
-//     display.clearDisplay();
-//     display.setTextSize(1);
-//     display.setTextColor(SSD1306_WHITE);
+void statusToOLED() {
+    // Display functions from Lab 8 [#] (here and anywhere else)
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
 
-//     display.setCursor(0, 0);
-//     display.println("Room status");
-//     display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.println("Room status");
+    display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
     
-//     display.setCursor(0, 16);
-//     display.print("Temp.: ");
-//     display.print(average_temp);
-//     display.println(" C");
-//     display.print("Fan Level: ");
-//     display.print(fanDuty / 4095.0 * 100);
-//     display.println(" %");
-//     display.display();
-// }
+    display.setCursor(0, 16);
+    display.print("Temp.: ");
+    display.print(average_temp);
+    display.println(" C");
+    display.print("Fan Level: ");
+    display.print(fanDuty / 4095.0 * 100);
+    display.println(" %");
+    display.display();
+}
 
 void helpLog() {
     unsigned long time = millis() - programStart;
@@ -386,19 +386,19 @@ void setup() {
     Serial.println("Web Server Started"); // defining the initialization of the web server
     
     // Display Intialization
-    // display.begin(SSD1306_SWITCHCAPVCC);
+    display.begin(SSD1306_SWITCHCAPVCC);
 
-    // display.clearDisplay();
-    // display.setTextSize(1);
-    // display.setTextColor(SSD1306_WHITE);
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
 
-    // display.setCursor(0, 0);
-    // display.println("Room status");
-    // display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
-    // display.setCursor(0, 16);
-    // display.println("Initializing...");
-    // display.display();
-    // lastTouchTime = millis();  // To keep OLED from turning off immediately
+    display.setCursor(0, 0);
+    display.println("Room status");
+    display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+    display.setCursor(0, 16);
+    display.println("Initializing...");
+    display.display();
+    lastTouchTime = millis();  // To keep OLED from turning off immediately
 
     digitalWrite(GREEN_LED, HIGH);  
     digitalWrite(RED_LED, LOW);
@@ -429,7 +429,7 @@ void loop() {
         calAvgTemp();
         fanPWM(average_temp); // calling the fanPWM function with "average_temp" as the argument, turning "tempValue" to "average_temp"
         if (screenOff == false) {
-          // statusToOLED();  
+          statusToOLED();  
         }
     }
 
