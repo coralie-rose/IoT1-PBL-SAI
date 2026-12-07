@@ -27,13 +27,6 @@ uint8_t status = 00000000;
 uint8_t lastStatus;
 int c;
 
-// // String lastStatus = "";
-
-// //only for some strange testing, the real inputs/variables would be used when in the real enviroment
-// const bool occupied = roomStatus;
-// const float temp = average_temp;
-// volatile bool help = false;
-
 const unsigned long Debounce_time = 50;
 
 volatile unsigned long lastInterrupt = 0;
@@ -114,62 +107,6 @@ bool screenOff = false;
 typedef void (*Callback)();
 Callback touchCallback;
 
-// // void changeTest(){
-// //   if (!lastStatus == status){
-// //     Serial.println("the current status in binary:");
-// //     Serial.println(status, BIN);
-// //   }
-// // }
-
-// void statusByte(int c){
-
-//   switch (c) {
-//   case 0:
-//    if (occupied == true){
-//       status |= Bin_Occupied;
-      
-//     }
-//     else{
-//       status &= ~Bin_Occupied;
-   
-//     }
-//     break;
-
-//   case 1:
-//     if (temp > 80){
-//       status |= Bin_TooHot;
-    
-//     }
-//     else{
-//       status &= ~Bin_TooHot;
-
-//     }
-//     break;
-    
-//   case 2:
-//     if (help == true){
-//       status |= Bin_Help;
-  
-//     }
-//     else{
-//       status &= ~Bin_Help;
-      
-//     }
-//     break;
-//   }
-// }
-
-
-// void interuptHandler(){
-//   if (millis() - lastInterrupt > 200){ //debounce stuff
-
-//     lastInterrupt = millis();
-//     help = true;
-//     //Serial.println(status, BIN); this line corrupts the thingy for sm reason
-//   }
-
-// }
-
 void IRAM_ATTR touch_ISR() {
   if (millis() - lastTouchTime > 1000) {
     lastTouchTime = millis();
@@ -241,19 +178,10 @@ void toggleRoomStatus(){
   }
 }
 
-// String lastStatus = "";
-
 //only for some strange testing, the real inputs/variables would be used when in the real enviroment
 const bool occupied = roomStatus;
 const float temp = average_temp;
 volatile bool help = false;
-
-// void changeTest(){
-//   if (!lastStatus == status){
-//     Serial.println("the current status in binary:");
-//     Serial.println(status, BIN);
-//   }
-// }
 
 void statusByte(int c){
 
@@ -608,17 +536,11 @@ void loop() {
         touchCallback();
     }
 
-    // // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
-    // server.handleClient(); // checks for web requests
-
     if (millis() - lastTouchTime >= touchIdleInterval) // Display turned off after idle period (no touch)
     {
         display.ssd1306_command(SSD1306_DISPLAYOFF);  // GitHub Issue [#]
         screenOff = true;
     }
-    //more strange testing
-    // HELP(help);
-    // if (help ==false){
   
   if (help == true){ //checks to see if the help bit is turned on through the bitwise AND, if the help bit is turned on the we recieve a 100 thats  logicaly NOTed and becuame as 0 and the fucntion doesd nothing and goes to the other function, however if the help bit isnt turned on than the function gives a 000 NOTed into a 1 so the statment is true and the if contineues
     statusByte(0);
