@@ -31,6 +31,9 @@ const unsigned long Debounce_time = 50;
 
 volatile unsigned long lastInterrupt = 0;
 
+const unsigned long helpExpire = 10000;
+unsigned long helpStartTime = 0;
+
 MFRC522 rfid(RFID_SS, RFID_RST);
 
 #define SD_CS 5
@@ -95,12 +98,12 @@ float average_temp = 0;
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED idle timer
 // Lines 63-64, 68, 102, 270, 284, 304 (numbers to fix)
-unsigned long tempReadInterval = 2000;  // In ms
+const unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;     // Will store value from millis()
 
 volatile bool touchFlag = false;        // raised by the ISR on a touch
 volatile unsigned long lastTouchTime = 0;
-unsigned long touchIdleInterval = 30000;
+const unsigned long touchIdleInterval = 30000;
 bool screenOff = false;
 
 typedef void (*Callback)();
@@ -542,8 +545,9 @@ void loop() {
   }
   
   if (help == true){ //checks to see if the help bit is turned on through the bitwise AND, if the help bit is turned on the we recieve a 100 thats  logicaly NOTed and becuame as 0 and the fucntion doesd nothing and goes to the other function, however if the help bit isnt turned on than the function gives a 000 NOTed into a 1 so the statment is true and the if contineues
-    statusByte(0);
-    statusByte(1);
+    helpStartTime = millis();
+    // statusByte(0);
+    // statusByte(1);
     statusByte(2);
     Serial.println("Current status in binary:");
     Serial.println(status, BIN);
@@ -557,6 +561,12 @@ void loop() {
   if (help == true){
     help = false; // without this the code gets stuck true and kill itself
   }
+
+  if (millis() - helpStartTime >= helpExpire) // Help request reset after timeout period
+  {
+    statusByte(2);
+  }
+  
 
   // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
   server.handleClient(); // checks for web requests
