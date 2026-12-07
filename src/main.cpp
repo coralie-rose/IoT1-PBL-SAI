@@ -12,7 +12,7 @@
 
 #define RFID_SS  16
 #define RFID_RST  14
-#define BUTTON 13
+#define BUTTON 2
 
 // use (ctr + /) if you want to do some StRaNgE testing hehehehe
 // |= to set
@@ -364,7 +364,8 @@ void statusToOLED() {
     display.setTextColor(SSD1306_WHITE);
 
     display.setCursor(0, 0);
-    display.println("Room status");
+    display.print("Room status: ");
+    display.println(roomStatus);
     display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
     
     display.setCursor(0, 16);
@@ -374,6 +375,8 @@ void statusToOLED() {
     display.print("Fan Level: ");
     display.print(fanDuty / 4095.0 * 100);
     display.println(" %");
+    display.print("Status Byte: ");
+    display.println(status, BIN);
     display.display();
 }
 
@@ -564,6 +567,8 @@ void loop() {
     server.handleClient(); // checks for web requests
 
 }
+
+// BUTTON: 2, OLED res: 4, OLED D/C: 12, OLED CS: 17, OLED CLK: RFID SCK, OLED DIN: RFID MOSI, OLED VCC: 5V, BMP SDA: 21, BMP SCL: 22, POT: 34, RFID SDA: 16, RFID SCK: 18, RFID MOSI: 23, RFID MISO: 19, RFID RST: 14, TOUCH PIN: 32
 
 //source to help with the toggleing: https://stackoverflow.com/questions/4916751/how-to-switch-between-2-function-sets-in-c
 
