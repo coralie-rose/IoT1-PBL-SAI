@@ -549,8 +549,6 @@ void loop() {
     Serial.println("Current status in binary:");
     Serial.println(status, BIN);
 
-    // server.on( "/data", handleRoot ); // defining the URL path (in this case, it will be "HTTP://192.168.4.1/data") and callback void function that handles the request
-
     help = false;
     // status ^= Bin_Help;// toggles the 1xx to 0xx and the other way around
    
