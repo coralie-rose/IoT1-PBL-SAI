@@ -160,22 +160,6 @@ void UIDLog() {
   logFile.close();
 }
 
-//if card is authorized toggle the rooms status between in use or empty
-void toggleRoomStatus(){
-  roomStatus = !roomStatus;
-
-  if (!roomStatus)
-  {
-    Serial.println("Room empty, waiting for Valid UID...");
-    digitalWrite(GREEN_LED, HIGH);
-  }
-  else
-  {
-    Serial.println("Room entered");
-    digitalWrite(GREEN_LED, LOW);
-  }
-}
-
 //only for some strange testing, the real inputs/variables would be used when in the real enviroment
 const bool occupied = roomStatus;
 const float temp = average_temp;
@@ -196,7 +180,7 @@ void statusByte(int c){
     break;
 
   case 1:
-    if (average_temp > 27){
+    if (average_temp - setPoint >= 5){
       status |= Bin_TooHot;
     
     }
@@ -224,6 +208,23 @@ void interuptHandler(){
     lastInterrupt = millis();
     help = true;
     //Serial.println(status, BIN); this line corrupts the thingy for sm reason
+  }
+}
+
+//if card is authorized toggle the rooms status between in use or empty
+void toggleRoomStatus(){
+  roomStatus = !roomStatus;
+  statusByte(0);
+
+  if (!roomStatus)
+  {
+    Serial.println("Room empty, waiting for Valid UID...");
+    digitalWrite(GREEN_LED, HIGH);
+  }
+  else
+  {
+    Serial.println("Room entered");
+    digitalWrite(GREEN_LED, LOW);
   }
 }
 
@@ -334,6 +335,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
   else if (tempValue - setPoint >= 5)
   {
     fanDuty = 4095;
+    statusByte(1);
   }
   // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a 12-bit value
   else
@@ -553,7 +555,7 @@ void loop() {
   }
 
   if (help == true){
-    help = false; // without this th e code gets stuck true and kill itself
+    help = false; // without this the code gets stuck true and kill itself
   }
 
   // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
