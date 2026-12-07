@@ -275,7 +275,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
         fanDuty = (tempValue - setPoint) / 5.0 * 4095;
     }
 
-    ledcWrite(FAN_PIN, fanDuty); // writing the PWM
+    ledcWrite(PWM_CH, fanDuty); // writing the PWM
 
     // printing the set point and duty cycle on the serial monitor
     Serial.print("Set Point = ");
@@ -361,6 +361,14 @@ void setup() {
     else {
         Serial.println("SD Card Not Found");
     }
+
+    pinMode(OLED_CS, OUTPUT);
+    pinMode(RFID_SS, OUTPUT);
+    pinMode(SD_CS, OUTPUT);
+
+    digitalWrite(RFID_SS, HIGH);
+    digitalWrite(SD_CS, HIGH);
+    digitalWrite(OLED_CS, HIGH);
 
     logFile = SD.open("/library_log.csv", FILE_WRITE);
 
