@@ -50,7 +50,7 @@ unsigned long lastScanTime = 0;
 #define RED_LED   26
 
 unsigned long ledStartTime = 0;
-unsigned long ledDuration = 750; // Total of two on periods and single off period in between
+const unsigned long ledDuration = 750; // Total of two on periods and single off period in between
 
 #define POT_PIN 34 // potentiometer wiper input
 #define FAN_PIN 33 // fan output
@@ -75,7 +75,7 @@ Adafruit_BMP280 bmp; // creating an object called "bmp"
 
 #define TOUCH_PIN 32
 
-// OLED values, pins, object (till line 38) - Lab 8 [#]
+// OLED values, pins, object (till line 85) - Lab 8 [#]
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
@@ -84,10 +84,10 @@ Adafruit_BMP280 bmp; // creating an object called "bmp"
 #define OLED_CS 17
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
 
-unsigned long programStart;
+unsigned long programStart;   // Used for proper time calculation in log
 
 // Touch interrupt code taken from Lab 10 [#]
-// Lines 33, 53, 66-67, 71-79, 272, 275, 297-300 (numbers to fix)
+// Lines 76, 91, 104-105, 109-118, 499, 502, 547-550
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -96,19 +96,20 @@ int temp_count = 0;     // Used to cycle through array positions
 float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
-// Reused for OLED idle timer
-// Lines 63-64, 68, 102, 270, 284, 304 (numbers to fix)
+// Reused for OLED, LED blink and help timers
+// Lines 34-35, 52-53, 101-102, 301, 493, 521, 532, 535, 539, 552, 559, 576
 const unsigned long tempReadInterval = 2000;  // In ms
-unsigned long lastTempReadTime;     // Will store value from millis()
+unsigned long lastTempReadTime;
 
 volatile bool touchFlag = false;        // raised by the ISR on a touch
-volatile unsigned long lastTouchTime = 0;
-const unsigned long touchIdleInterval = 30000;
+volatile unsigned long lastTouchTime = 0;   // Used to restrict touches to 1/s
+const unsigned long touchIdleInterval = 30000;   // Time after which OLED turns off
 bool screenOff = false;
 
 typedef void (*Callback)();
 Callback touchCallback;
 
+// Touch ISR
 void IRAM_ATTR touch_ISR() {
   if (millis() - lastTouchTime > 1000) {
     lastTouchTime = millis();
@@ -116,6 +117,7 @@ void IRAM_ATTR touch_ISR() {
   }
 }
 
+// Touch Event Handler: Wakes OLED
 void touchDetected() {
   Serial.println("Touch. OLED ON");   // For debugging
   display.ssd1306_command(SSD1306_DISPLAYON);  // GitHub Issue [#]
@@ -147,9 +149,10 @@ void UIDLog() {
 
   logFile = SD.open("/library_log.csv", FILE_APPEND);
     
-  logFile.print(time);
+  logFile.print((float)time / 1000); // Current time in seconds
   logFile.print(",");
 
+  // Determining whether event was a check-in or out based on curent roomStatus
   if (roomStatus) {
     logFile.print("Check-in");
   }
@@ -358,7 +361,7 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
 }
 
 void statusToOLED() {
-  // Display functions from Lab 8 [#] (here and anywhere else)
+  // Display functions from Lab 8 (here and anywhere else)
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
@@ -369,14 +372,18 @@ void statusToOLED() {
     
   display.setCursor(0, 16);
   display.print("Status: ");
+
+  // Printing room status based on bool value
   if (roomStatus) {
     display.println("Occupied");
   }
   else if (!roomStatus) {
     display.println("Free");
   }
+
   display.print("Status Byte: ");
   display.println(status, BIN);
+
   display.print("Temp.: ");
   display.print(average_temp);
   display.println(" C");
@@ -391,15 +398,15 @@ void helpLog() {
   unsigned long time = millis() - programStart;
 
   File logFile = SD.open("/library_log.csv", FILE_APPEND);
-  if (logFile) {
-    logFile.print(time);
-    logFile.print(",");
-    logFile.print("Help request");
-    logFile.print(",");
-    logFile.println(lastUID);
+ 
+  logFile.print((float)time / 1000); // Current time in seconds
+  logFile.print(",");
+  logFile.print("Help request");
+  logFile.print(",");
+  logFile.println(lastUID);   // Also logs UID tied to help request
 
-    logFile.close();
-  }
+  logFile.close();
+
 }
 
 void setup() {
@@ -439,6 +446,7 @@ void setup() {
     Serial.println("BMP280 Not Found");
   }
 
+  // SD Card Intialization
   if (SD.begin(SD_CS)) {
     Serial.println("SD Card Found");
   }
@@ -446,6 +454,7 @@ void setup() {
     Serial.println("SD Card Not Found");
   }
 
+  // Setting up log file header
   logFile = SD.open("/library_log.csv", FILE_WRITE);
 
   logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
@@ -454,7 +463,6 @@ void setup() {
   logFile.print("Event");
   logFile.print(",");
   logFile.println("UID");
-
   logFile.close();
 
   // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
@@ -487,9 +495,10 @@ void setup() {
   digitalWrite(GREEN_LED, HIGH);  
   digitalWrite(RED_LED, LOW);
 
+  // Setting up touch pin
   touchAttachInterrupt(TOUCH_PIN, touch_ISR, TOUCH_THRESHOLD);
 
-  // Callbacks
+  // Callback
   touchCallback = touchDetected;
 }
 
@@ -508,11 +517,13 @@ void loop() {
     rfid.PCD_StopCrypto1();
   }
 
+  // Recording temperature at set interval and updating fan and OLED accordignly
   if (millis() - lastTempReadTime >= tempReadInterval) {
     readTemp();
     calAvgTemp();
     fanPWM(average_temp); // calling the fanPWM function with "average_temp" as the argument, turning "tempValue" to "average_temp"
-    if (screenOff == false) {
+    if (screenOff == false) // Only write to OLED if it is on
+    {
       statusToOLED();  
     }
   }
