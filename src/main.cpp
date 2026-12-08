@@ -341,7 +341,6 @@ void fanPWM(float tempValue) // fan control function and storing a parameter cal
   else if (tempValue - setPoint >= 5)
   {
     fanDuty = 4095;
-    statusByte(1);
   }
   // if the difference is between 0 and 5 degrees, divide the difference by 5 to find the duty cycle, then turn it to a 12-bit value
   else
@@ -522,6 +521,7 @@ void loop() {
     readTemp();
     calAvgTemp();
     fanPWM(average_temp); // calling the fanPWM function with "average_temp" as the argument, turning "tempValue" to "average_temp"
+    statusByte(1);  // Updates status byte based on temperature
     if (screenOff == false) // Only write to OLED if it is on
     {
       statusToOLED();  
