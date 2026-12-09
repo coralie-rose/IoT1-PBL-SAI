@@ -18,8 +18,8 @@
 // |= to set
 // &= to check/test
 // &= ~ to clear
-
-const uint8_t Bin_Occupied = 1<<0; //[16] lecute 2 bitwise opperators, slide 35
+//[17] for const unit8_t for an 8 bite value outside of loop, lines 22 -27
+const uint8_t Bin_Occupied = 1<<0; //[16] lecute 2 bitwise opperators, slide 35, lines 22 -24
 const uint8_t Bin_TooHot = 1<<1;
 const uint8_t Bin_Help = 1<<2; //placing a 1 in the <<_x_ position 7,6,5 ect
 
@@ -129,7 +129,7 @@ void touchDetected() {
 }
 
 // getUID() turns the card's UID bytes into text
-//[1] lab 9 RFID
+//[1] lab 9 RFID, lines 133-150
 String getUID()
 {
   String uid = "";
@@ -178,7 +178,7 @@ volatile bool help = false;
 
 void statusByte(int c){
 
-  switch (c) { //[16] lecture 2 bitwise opperators slide 37
+  switch (c) { //[16] lecture 2 bitwise opperators slide 37, [6] to figure out how to take a byte and manipulate it; lines 182 - 215
   case 0:
    if (roomStatus == true){
       status |= Bin_Occupied;
@@ -214,7 +214,7 @@ void statusByte(int c){
   }
 }
 
-void interuptHandler(){
+void interuptHandler(){ //[6, 8 ,18] used for general knowledge about interuppts including structure and what can and cannot be placed inside
   if (millis() - lastInterrupt > 200){ //debounce stuff
     lastInterrupt = millis();
     help = true;
@@ -238,7 +238,7 @@ void toggleRoomStatus(){
     digitalWrite(GREEN_LED, LOW);
   }
 }
-//[1] lab 9 RFID
+//[1] lab 9 RFID, line 241 -253
 //determining if a card is authorized or not
 bool isAuthorized(String uid)
 {
@@ -261,7 +261,7 @@ void NotAuthorized(){
   ledStartTime = millis();
 }
 
-void onCardScanned(String uid) //[1] lab 9 RFID
+void onCardScanned(String uid) //[1] lab 9 RFID, lines 264- 287
 {
   // Ignore same card if rescanned within 1.5s since last scan
   if (uid == lastUID && millis() - lastScanTime < 1500) {
@@ -294,7 +294,7 @@ void handleRoot()
   data["Room Status"] = roomStatus;
   data["Average Temperature"] = average_temp;
   data["Fan Level"] = fanDuty / 4095.0 * 100;
-  data["Status Byte"] = String(status, BIN);
+  data["Status Byte"] = String(status, BIN);//[19] used to figure out how to print in binary
 
   // from lab 7: Introduction to ESP32 Wi-Fi Access Points and Web Servers
   String output; // creating a string object called "output"
@@ -386,7 +386,7 @@ void statusToOLED() {
   }
 
   display.print("Status Byte: ");
-  display.println(status, BIN);
+  display.println(status, BIN);//[19] used to figure out how to print in binary
 
   display.print("Temp.: ");
   display.print(average_temp);
@@ -513,7 +513,7 @@ void loop() {
   //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
   // Card detection
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //[1] lab 9 RFID
+  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //[1] lab 9 RFID, lines 516-522
   {
     String uid = getUID();
     onCardScanned(uid);
@@ -560,13 +560,13 @@ void loop() {
     screenOff = true;
   }
   
-  if (help == true){ //checks to see if the help bit is turned on through the bitwise AND, if the help bit is turned on the we recieve a 100 thats  logicaly NOTed and becuame as 0 and the fucntion doesd nothing and goes to the other function, however if the help bit isnt turned on than the function gives a 000 NOTed into a 1 so the statment is true and the if contineues
+  if (help == true){ 
     helpStartTime = millis();
     // statusByte(0);
     // statusByte(1);
     statusByte(2);
     Serial.println("Current status in binary:");
-    Serial.println(status, BIN);
+    Serial.println(status, BIN);//[19] used to figure out how to print in binary
 
     helpLog();
 
@@ -593,9 +593,7 @@ void loop() {
 //source to help with the toggleing: https://stackoverflow.com/questions/4916751/how-to-switch-between-2-function-sets-in-c
 
 // Sources for interrupt below
-//https://forum.level1techs.com/t/c-8-bit-bytes-portability-and-self-documenting-code/137638
 //lab 10
 //lab 3
 //https://www.youtube.com/watch?v=vXZ0_oTylQg
-//https://stackoverflow.com/questions/19045184/combined-bit-and-logical-operators-in-c  for the bitwise mixed with logical in loop
 //https://docs.arduino.cc/language-reference/en/functions/communication/serial/print/  how to print a value in binary
