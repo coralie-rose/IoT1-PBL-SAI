@@ -19,7 +19,7 @@
 // &= to check/test
 // &= ~ to clear
 
-const uint8_t Bin_Occupied = 1<<0;
+const uint8_t Bin_Occupied = 1<<0; //[16] lecute 2 bitwise opperators, slide 35
 const uint8_t Bin_TooHot = 1<<1;
 const uint8_t Bin_Help = 1<<2; //placing a 1 in the <<_x_ position 7,6,5 ect
 
@@ -34,6 +34,8 @@ volatile unsigned long lastInterrupt = 0;
 const unsigned long helpExpire = 10000;
 unsigned long helpStartTime = 0;
 
+//[1] RFID lab 9
+//lines 39, 49, 131-148, 241-151, 262-285, 513-520
 MFRC522 rfid(RFID_SS, RFID_RST);
 
 // SD card code taken from Lab 5 [10]
@@ -127,6 +129,7 @@ void touchDetected() {
 }
 
 // getUID() turns the card's UID bytes into text
+//[1] lab 9 RFID
 String getUID()
 {
   String uid = "";
@@ -175,7 +178,7 @@ volatile bool help = false;
 
 void statusByte(int c){
 
-  switch (c) {
+  switch (c) { //[16] lecture 2 bitwise opperators slide 37
   case 0:
    if (roomStatus == true){
       status |= Bin_Occupied;
@@ -235,7 +238,7 @@ void toggleRoomStatus(){
     digitalWrite(GREEN_LED, LOW);
   }
 }
-
+//[1] lab 9 RFID
 //determining if a card is authorized or not
 bool isAuthorized(String uid)
 {
@@ -258,21 +261,21 @@ void NotAuthorized(){
   ledStartTime = millis();
 }
 
-void onCardScanned(String uid)
+void onCardScanned(String uid) //[1] lab 9 RFID
 {
   // Ignore same card if rescanned within 1.5s since last scan
   if (uid == lastUID && millis() - lastScanTime < 1500) {
     Serial.println("Repeat ignored");
     return;  // Exits onCardScanned early
   }
-
+//[15] was used to figure out how to swap between 2 functions using a bool flag
   lastUID = uid;
   lastScanTime = millis();
 
   Serial.print("Card UID: ");
   Serial.println(uid);
 
-  if (isAuthorized(uid))
+  if (isAuthorized(uid)) //[15] Stack Overflow for the switching concept
   {
     toggleRoomStatus();
     UIDLog();
@@ -421,7 +424,7 @@ void setup() {
     
   programStart = millis();
 
-  rfid.PCD_Init();
+  rfid.PCD_Init(); //[1] lab 9 RFID 427-430
   delay(10);
   rfid.PCD_DumpVersionToSerial();
   Serial.println("Tap a card...");
@@ -510,7 +513,7 @@ void loop() {
   //Serial.println(potValue); // printing the potentiometer value on the serial monitor
 
   // Card detection
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
+  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //[1] lab 9 RFID
   {
     String uid = getUID();
     onCardScanned(uid);
