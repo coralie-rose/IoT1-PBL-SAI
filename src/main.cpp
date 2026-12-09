@@ -36,6 +36,8 @@ unsigned long helpStartTime = 0;
 
 MFRC522 rfid(RFID_SS, RFID_RST);
 
+// SD card code taken from Lab 5 [10]
+// Lines 42, 152, 401, 451-456, 459 and all logFile.cmds
 #define SD_CS 5
 File logFile;
 
@@ -75,7 +77,7 @@ Adafruit_BMP280 bmp; // creating an object called "bmp"
 
 #define TOUCH_PIN 32
 
-// OLED values, pins, object (till line 85) - Lab 8 [#]
+// OLED values, pins, object (till line 87) - Lab 8 [11]
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
@@ -86,8 +88,8 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET,
 
 unsigned long programStart;   // Used for proper time calculation in log
 
-// Touch interrupt code taken from Lab 10 [#]
-// Lines 76, 91, 104-105, 109-118, 499, 502, 547-550
+// Touch interrupt code taken from Lab 10 [8]
+// Lines 78, 93, 106-107, 111-120, 500, 503, 549-552
 const int TOUCH_THRESHOLD = 31;
 
 const int num_readings = 10;
@@ -97,7 +99,7 @@ float average_temp = 0;
 
 // Periodic temperature reading concept taken from Lab 9 [1]
 // Reused for OLED, LED blink and help timers
-// Lines 34-35, 52-53, 101-102, 301, 493, 521, 532, 535, 539, 552, 559, 576
+// Lines 34-35, 54-55, 103-104, 303, 494, 522, 534, 537, 541, 554, 571, 578
 const unsigned long tempReadInterval = 2000;  // In ms
 unsigned long lastTempReadTime;
 
@@ -120,7 +122,7 @@ void IRAM_ATTR touch_ISR() {
 // Touch Event Handler: Wakes OLED
 void touchDetected() {
   Serial.println("Touch. OLED ON");   // For debugging
-  display.ssd1306_command(SSD1306_DISPLAYON);  // GitHub Issue [#]
+  display.ssd1306_command(SSD1306_DISPLAYON);  // GitHub Issue 106 [12]
   screenOff = false;
 }
 
@@ -437,7 +439,7 @@ void setup() {
   ledcAttachPin(FAN_PIN, PWM_CH); // connecting the PWM pin to the fan's pin
   // ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES); // from lab 12: ADC and DAC
 
-  // BMP Initialization taken from Lab 7 [#]
+  // BMP Initialization taken from Lab 7 [9]
   if(bmp.begin(0x76)) {
     Serial.println("BMP280 Found");
   }
@@ -456,7 +458,7 @@ void setup() {
   // Setting up log file header
   logFile = SD.open("/library_log.csv", FILE_WRITE);
 
-  logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings
+  logFile.println("SEP=,");  // To fix Excel not using commas with some regional settings - Reddit [13]
   logFile.print("Time");
   logFile.print(",");
   logFile.print("Event");
@@ -551,7 +553,7 @@ void loop() {
 
   if (millis() - lastTouchTime >= touchIdleInterval) // Display turned off after idle period (no touch)
   {
-    display.ssd1306_command(SSD1306_DISPLAYOFF);  // GitHub Issue [#]
+    display.ssd1306_command(SSD1306_DISPLAYOFF);  // GitHub Issue 106 [12]
     screenOff = true;
   }
   
